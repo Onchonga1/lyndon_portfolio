@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Lyndon Portfolio</title>
+</head>
+<body>
+    <h1>Welcome to My Portfolio</h1>
+    
+    <h2>Featured Projects</h2>
+    {% for project in featured_projects %}
+        <div>
+            <h3>{{ project.title }}</h3>
+            <p>{{ project.description|truncatewords:30 }}</p>
+            <a href="{% url 'project_detail' project.id %}">View Details</a>
+        </div>
+    {% empty %}
+        <p>No featured projects yet.</p>
+    {% endfor %}
+    
+    <h2>Recent Experience</h2>
+    {% for exp in experiences %}
+        <div>
+            <h3>{{ exp.title }} at {{ exp.company }}</h3>
+            <p>{{ exp.description|truncatewords:30 }}</p>
+        </div>
+    {% empty %}
+        <p>No experience listed yet.</p>
+    {% endfor %}
+    
+    <nav>
+        {% if user.is_authenticated %}
+            <a href="{% url 'dashboard' %}">Dashboard</a> |
+            <a href="{% url 'logout' %}">Logout ({{ user.username }})</a>
+        {% else %}
+            <a href="{% url 'login' %}">Login</a> |
+            <a href="{% url 'register' %}">Register</a>
+        {% endif %}
+            <a href="{% url 'about' %}">About</a> | 
+        <a href="{% url 'sample_works' %}">Sample Works</a> | 
+        <a href="{% url 'contact' %}">Contact</a>
+    </nav>
+    
+    <footer>
+        <p>© {{ copyright_year }} Lyndon Portfolio</p>
+    </footer>
+</body>
+</html>

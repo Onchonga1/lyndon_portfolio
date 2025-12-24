@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'sample_works' %}">Sample Works</a></li>
+                    <li class="breadcrumb-item active">{{ project.title }}</li>
+                </ol>
+            </nav>
+            
+            <div class="card shadow">
+                <div class="card-body">
+                    <h1 class="card-title">{{ project.title }}</h1>
+                    
+                    <div class="project-image mb-4">
+                        {% if project.image %}
+                        <img src="{{ project.image.url }}" class="img-fluid rounded" alt="{{ project.title }}">
+                        {% else %}
+                        <div class="bg-secondary text-white text-center py-5 rounded">
+                            <i class="bi bi-code-slash" style="font-size: 100px;"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="project-description mb-4">
+                        <h3>Description</h3>
+                        <p class="lead">{{ project.description }}</p>
+                    </div>
+                    
+                    <div class="technologies mb-4">
+                        <h3>Technologies Used</h3>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            {% for tech in project.technologies.split %}
+                            <span class="badge bg-primary p-2">{{ tech }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="project-links mb-4">
+                        <h3>Links</h3>
+                        <div class="d-flex gap-3">
+                            {% if project.github_url %}
+                            <a href="{{ project.github_url }}" target="_blank" class="btn btn-dark">
+                                <i class="bi bi-github"></i> View on GitHub
+                            </a>
+                            {% endif %}
+                            {% if project.live_url %}
+                            <a href="{{ project.live_url }}" target="_blank" class="btn btn-success">
+                                <i class="bi bi-globe"></i> Live Demo
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="project-meta">
+                        <p class="text-muted">
+                            <i class="bi bi-calendar"></i> Created: {{ project.created_at|date:"F d, Y" }}
+                            {% if project.featured %}
+                            <span class="badge bg-warning ms-2">Featured</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-4 text-center">
+                <a href="{% url 'sample_works' %}" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-left"></i> Back to Projects
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

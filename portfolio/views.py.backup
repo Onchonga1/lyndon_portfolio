@@ -1,0 +1,293 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib import messages
+from django.core.mail import send_mail
+from django.conf import settings
+from django.http import JsonResponse
+from django.utils import timezone
+from .models import Profile, Skill, Experience, Project, Document, Education, Certification, Message, Comment, VisitorLog
+from .forms import ContactForm, DocumentUploadForm, CommentForm
+import requests
+
+def home(request):
+    # Log visitor
+    if not request.user.is_authenticated:
+        VisitorLog.objects.create(
+            ip_address=request.META.get('REMOTE_ADDR', ''),
+            user_agent=request.META.get('HTTP_USER_AGENT', ''),
+            visited_page='Home'
+        )
+    
+    context = {
+        'title': 'Home',
+        'featured_projects': Project.objects.filter(featured=True)[:3],
+        'skills': Skill.objects.all()[:8],
+        'experiences': Experience.objects.all().order_by('-start_date')[:3],
+    }
+    return render(request, 'portfolio/home.html', context)
+
+def about(request):
+    context = {
+        'title': 'About',
+        'educations': Education.objects.all().order_by('-end_year'),
+        'certifications': Certification.objects.all(),
+        'skills': Skill.objects.all(),
+    }
+    return render(request, 'portfolio/about.html', context)
+
+def sample_works(request):
+    context = {
+        'title': 'Sample Works',
+        'projects': Project.objects.all().order_by('-created_at'),
+    }
+    return render(request, 'portfolio/sample_works.html', context)
+
+@login_required
+def dashboard(request):
+    user_profile = Profile.objects.get(user=request.user)
+    user_documents = Document.objects.filter(user=request.user)
+    
+    if user_profile.is_recruiter():
+        recruiter_documents = Document.objects.filter(recruiter_accessible=True)
+    else:
+        recruiter_documents = None
+    
+    if request.method == 'POST':
+        if 'document_form' in request.POST:
+            doc_form = DocumentUploadForm(request.POST, request.FILES)
+            if doc_form.is_valid():
+                document = doc_form.save(commit=False)
+                document.user = request.user
+                document.save()
+                messages.success(request, 'Document uploaded successfully!')
+                return redirect('dashboard')
+        elif 'comment_form' in request.POST:
+            comment_form = CommentForm(request.POST)
+            if comment_form.is_valid():
+                project_id = request.POST.get('project_id')
+                project = get_object_or_404(Project, id=project_id)
+                comment = comment_form.save(commit=False)
+                comment.project = project
+                comment.user = request.user
+                comment.save()
+                messages.success(request, 'Comment added successfully!')
+                return redirect('dashboard')
+    else:
+        doc_form = DocumentUploadForm()
+        comment_form = CommentForm()
+    
+    context = {
+        'title': 'Dashboard',
+        'profile': user_profile,
+        'documents': user_documents,
+        'recruiter_documents': recruiter_documents,
+        'doc_form': doc_form,
+        'comment_form': comment_form,
+        'projects': Project.objects.all(),
+        'comments': Comment.objects.filter(user=request.user),
+    }
+    return render(request, 'portfolio/dashboard.html', context)
+
+def contact(request):
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            message = form.save()
+            
+            # Send email notification
+            try:
+                send_mail(
+                    f'New Message from {message.name}',
+                    f'''
+                    Name: {message.name}
+                    Email: {message.email}
+                    Phone: {message.phone}
+                    Subject: {message.subject}
+                    
+                    Message:
+                    {message.message}
+                    
+                    ---
+                    Sent from your portfolio website at {timezone.now()}
+                    ''',
+                    settings.DEFAULT_FROM_EMAIL,
+                    ['isoelyndon@gmail.com'],
+                    fail_silently=True,
+                )
+            except:
+                pass
+            
+            messages.success(request, 'Thank you for your message! I will get back to you soon.')
+            return redirect('contact')
+    else:
+        form = ContactForm()
+    
+    context = {
+        'title': 'Contact',
+        'form': form,
+    }
+    return render(request, 'portfolio/contact.html', context)
+
+def project_detail(request, project_id):
+    project = get_object_or_404(Project, id=project_id)
+    comments = project.comments.filter(approved=True)
+    
+    context = {
+        'title': project.title,
+        'project': project,
+        'comments': comments,
+    }
+    return render(request, 'portfolio/project_detail.html', context)
+
+@login_required
+def upload_document(request):
+    if request.method == 'POST':
+        form = DocumentUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            document = form.save(commit=False)
+            document.user = request.user
+            document.save()
+            messages.success(request, 'Document uploaded successfully!')
+            return redirect('dashboard')
+    else:
+        form = DocumentUploadForm()
+    
+    context = {
+        'title': 'Upload Document',
+        'form': form,
+    }
+    return render(request, 'portfolio/upload_document.html', context)
+
+@login_required
+def delete_document(request, document_id):
+    document = get_object_or_404(Document, id=document_id, user=request.user)
+    if request.method == 'POST':
+        document.delete()
+        messages.success(request, 'Document deleted successfully!')
+    return redirect('dashboard')
+
+def is_admin(user):
+    try:
+        profile = Profile.objects.get(user=user)
+        return profile.user_type == 'admin'
+    except Profile.DoesNotExist:
+        return False
+
+@login_required
+@user_passes_test(is_admin)
+def admin_messages(request):
+    messages_list = Message.objects.all().order_by('-sent_at')
+    
+    context = {
+        'title': 'Admin Messages',
+        'messages': messages_list,
+    }
+    return render(request, 'portfolio/admin_messages.html', context)
+
+@login_required
+@user_passes_test(is_admin)
+def mark_message_read(request, message_id):
+    message = get_object_or_404(Message, id=message_id)
+    message.read = True
+    message.save()
+    return redirect('admin_messages')
+
+@login_required
+@user_passes_test(is_admin)
+def delete_message(request, message_id):
+    message = get_object_or_404(Message, id=message_id)
+    if request.method == 'POST':
+        message.delete()
+        messages.success(request, 'Message deleted successfully!')
+    return redirect('admin_messages')
+
+@login_required
+@user_passes_test(is_admin)
+def approve_comment(request, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    comment.approved = True
+    comment.save()
+    messages.success(request, 'Comment approved!')
+    return redirect('dashboard')
+
+@login_required
+@user_passes_test(is_admin)
+def delete_comment(request, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    if request.method == 'POST':
+        comment.delete()
+        messages.success(request, 'Comment deleted successfully!')
+    return redirect('dashboard')
+
+def whatsapp_redirect(request):
+    phone = "254798670956"
+    message = "Hello Lyndon, I'm interested in your portfolio."
+    whatsapp_url = f"https://wa.me/{phone}?text={message}"
+    return redirect(whatsapp_url)
+
+def facebook_redirect(request):
+    return redirect("https://www.facebook.com/isoe.lyndon")
+
+def instagram_redirect(request):
+    return redirect("https://www.instagram.com/isoe.lyndon")
+
+def twitter_redirect(request):
+    return redirect("https://twitter.com/isoe.lyndon")
+
+def linkedin_redirect(request):
+    return redirect("https://www.linkedin.com/in/onchongalyndon")
+
+def github_redirect(request):
+    return redirect("https://github.com/Onchonga1")
+
+@login_required
+def update_profile(request):
+    try:
+        profile = Profile.objects.get(user=request.user)
+    except Profile.DoesNotExist:
+        profile = Profile.objects.create(user=request.user, user_type='visitor')
+    
+    if request.method == 'POST':
+        # Import ProfileUpdateForm if needed
+        from .forms import ProfileUpdateForm
+        form = ProfileUpdateForm(request.POST, request.FILES, instance=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Profile updated successfully!')
+            return redirect('dashboard')
+    else:
+        from .forms import ProfileUpdateForm
+        form = ProfileUpdateForm(instance=profile)
+    
+    context = {
+        'title': 'Update Profile',
+        'form': form,
+    }
+    return render(request, 'portfolio/update_profile.html', context)
+
+@login_required
+def update_profile(request):
+    """Update user profile"""
+    try:
+        profile = Profile.objects.get(user=request.user)
+    except Profile.DoesNotExist:
+        profile = Profile.objects.create(user=request.user)
+    
+    if request.method == 'POST':
+        from .forms import ProfileUpdateForm
+        form = ProfileUpdateForm(request.POST, request.FILES, instance=profile)
+        if form.is_valid():
+            form.save()
+            from django.contrib import messages
+            messages.success(request, 'Profile updated successfully!')
+            from django.shortcuts import redirect
+            return redirect('dashboard')
+    else:
+        from .forms import ProfileUpdateForm
+        form = ProfileUpdateForm(instance=profile)
+    
+    context = {
+        'title': 'Update Profile',
+        'form': form,
+    }
+    return render(request, 'portfolio/update_profile.html', context)

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-body">
+                    <h2 class="card-title text-center mb-4">Upload Document</h2>
+                    
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        {{ form|crispy }}
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-center mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-upload"></i> Upload Document
+                            </button>
+                            <a href="{% url 'dashboard' %}" class="btn btn-secondary btn-lg">
+                                <i class="bi bi-x-circle"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                    
+                    <div class="mt-4">
+                        <h5>Supported Document Types:</h5>
+                        <ul>
+                            <li>CV/Resume (PDF, DOC, DOCX)</li>
+                            <li>Certificates (PDF, JPG, PNG)</li>
+                            <li>Transcripts (PDF)</li>
+                            <li>Portfolio Samples (PDF, ZIP)</li>
+                            <li>Other professional documents</li>
+                        </ul>
+                        <p class="text-muted">Maximum file size: 10MB</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

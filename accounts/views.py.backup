@@ -1,0 +1,53 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth import login, logout
+from django.contrib import messages
+from django.views.decorators.csrf import csrf_exempt
+from portfolio.forms import InstagramLoginForm
+from django.contrib.auth.forms import UserCreationForm
+
+# Instagram-like login view with permanent password
+def login_view(request):
+    if request.method == 'POST':
+        form = InstagramLoginForm(data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            
+            # Set session to expire in 1 year (permanent)
+            if form.cleaned_data.get('remember_me', True):
+                request.session.set_expiry(31536000)  # 1 year in seconds
+            else:
+                request.session.set_expiry(0)
+            
+            messages.success(request, f'Welcome back, {user.username}!')
+            return redirect('dashboard')
+    else:
+        form = InstagramLoginForm()
+    
+    context = {
+        'title': 'Login',
+        'form': form,
+    }
+    return render(request, 'accounts/login.html', context)
+
+def register_view(request):
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            messages.success(request, 'Account created successfully!')
+            return redirect('dashboard')
+    else:
+        form = UserCreationForm()
+    
+    context = {
+        'title': 'Register',
+        'form': form,
+    }
+    return render(request, 'accounts/register.html', context)
+
+def logout_view(request):
+    logout(request)
+    messages.success(request, 'You have been logged out.')
+    return redirect('home')

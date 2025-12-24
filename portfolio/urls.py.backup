@@ -1,0 +1,31 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('', views.home, name='home'),
+    path('about/', views.about, name='about'),
+    path('sample-works/', views.sample_works, name='sample_works'),
+    path('project/<int:project_id>/', views.project_detail, name='project_detail'),
+    path('contact/', views.contact, name='contact'),
+    path('dashboard/', views.dashboard, name='dashboard'),
+    path('upload-document/', views.upload_document, name='upload_document'),
+    path('delete-document/<int:document_id>/', views.delete_document, name='delete_document'),
+    
+    # Social media redirects
+    path('whatsapp/', views.whatsapp_redirect, name='whatsapp_redirect'),
+    path('facebook/', views.facebook_redirect, name='facebook_redirect'),
+    path('instagram/', views.instagram_redirect, name='instagram_redirect'),
+    path('twitter/', views.twitter_redirect, name='twitter_redirect'),
+    path('linkedin/', views.linkedin_redirect, name='linkedin_redirect'),
+    path('github/', views.github_redirect, name='github_redirect'),
+    
+    # Admin views
+    path('admin/messages/', views.admin_messages, name='admin_messages'),
+    path('admin/messages/<int:message_id>/read/', views.mark_message_read, name='mark_message_read'),
+    path('admin/messages/<int:message_id>/delete/', views.delete_message, name='delete_message'),
+    path('admin/comments/<int:comment_id>/approve/', views.approve_comment, name='approve_comment'),
+    path('admin/comments/<int:comment_id>/delete/', views.delete_comment, name='delete_comment'),
+]
+
+# Add this line to your existing urlpatterns
+path('update-profile/', views.update_profile, name='update_profile'),
